@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Anchor,
   BookOpen,
@@ -6,7 +6,9 @@ import {
   AlertTriangle,
   Play,
   SlidersHorizontal,
-  ShieldCheck,
+  Pencil,
+  Check,
+  X,
   ChevronRight,
   Award
 } from 'lucide-react';
@@ -14,7 +16,29 @@ import type { Language, Question, QuestionStats, QuizConfig, UserProfile } from 
 import { t } from '../i18n/translations';
 import { getCategorySubtitle, isCesTestCategory } from '../utils/categories';
 
-const DECK_CATEGORIES = ['COLREGS', 'IALA', 'ICS', 'SMCP', 'LSA', 'SOLAS', 'MARPOL', 'OMI'];
+
+const PropellerIcon: React.FC<{ className?: string }> = ({ className = 'w-6 h-6' }) => (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={className}
+  >
+    <circle cx="12" cy="12" r="2.2" />
+    <path d="M10.7 10.1C9.2 6.5 9.8 2.6 12 2.6c2.2 0 2.8 3.9 1.3 7.5" />
+    <path d="M10.7 10.1C9.2 6.5 9.8 2.6 12 2.6c2.2 0 2.8 3.9 1.3 7.5" transform="rotate(120 12 12)" />
+    <path d="M10.7 10.1C9.2 6.5 9.8 2.6 12 2.6c2.2 0 2.8 3.9 1.3 7.5" transform="rotate(240 12 12)" />
+  </svg>
+);
+
+const CADET_NAME_KEY = 'anchor_cadet_name_v1';
+const OFFICER_LOCK_KEY = 'anchor_officer_unlocked_v1';
+
+const DECK_CATEGORIES = ['ES', 'FFS', 'LSA', 'COLREGS', 'IALA', 'ICS', 'SMCP', 'SOLAS', 'MARPOL', 'OMI'];
 const ENGINE_CATEGORIES = ['MACHINERY', 'ES', 'FFS', 'MARPOL', 'SOLAS', 'LSA', 'OMI'];
 
 interface HomeViewProps {
@@ -47,6 +71,90 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const [customCount, setCustomCount] = useState<number>(40);
   const [customMinutes, setCustomMinutes] = useState<number>(30);
   const [showCustomExam, setShowCustomExam] = useState(false);
+
+  const [cadetName, setCadetName] = useState<string>(() => {
+    try {
+      return localStorage.getItem(CADET_NAME_KEY) || '';
+    } catch {
+      return '';
+    }
+  });
+  const [editingName, setEditingName] = useState(false);
+  const [draftName, setDraftName] = useState('');
+
+  const [officerUnlocked, setOfficerUnlocked] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(OFFICER_LOCK_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  const correctCount = useMemo(() => {
+    let count = 0;
+    for (const q of questions) {
+      const st = statsMap[q.id];
+      if (st && st.correctCount > 0 && !st.isWrongPending) {
+        count++;
+      }
+    }
+    return count;
+  }, [questions, statsMap]);
+
+  const correctPct = questions.length > 0 ? (correctCount / questions.length) * 100 : 0;
+
+  useEffect(() => {
+    if (correctPct > 75 && !officerUnlocked) {
+      setOfficerUnlocked(true);
+      try {
+        localStorage.setItem(OFFICER_LOCK_KEY, 'true');
+      } catch {
+        // ignore
+      }
+    }
+  }, [correctPct, officerUnlocked]);
+
+  const rankInfo = useMemo(() => {
+    if (officerUnlocked || correctPct > 75) {
+      return {
+        label: t(lang, 'rankOfficer'),
+        badgeClass: 'bg-amber-400/20 text-amber-300 border-amber-400/40'
+      };
+    }
+    if (correctPct >= 51) {
+      return {
+        label: t(lang, 'rankAdvanced'),
+        badgeClass: 'bg-emerald-400/20 text-emerald-300 border-emerald-400/40'
+      };
+    }
+    if (correctPct >= 25) {
+      return {
+        label: t(lang, 'rankIntermediate'),
+        badgeClass: 'bg-sky-400/20 text-sky-300 border-sky-400/40'
+      };
+    }
+    return {
+      label: t(lang, 'rankBeginner'),
+      badgeClass: 'bg-slate-400/20 text-slate-200 border-slate-400/30'
+    };
+  }, [officerUnlocked, correctPct, lang]);
+
+  const startEditName = () => {
+    setDraftName(cadetName);
+    setEditingName(true);
+  };
+
+  const saveCadetName = () => {
+    const cleaned = draftName.trim();
+    setCadetName(cleaned);
+    try {
+      if (cleaned) localStorage.setItem(CADET_NAME_KEY, cleaned);
+      else localStorage.removeItem(CADET_NAME_KEY);
+    } catch {
+      // ignore
+    }
+    setEditingName(false);
+  };
 
   const categories = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -209,19 +317,73 @@ export const HomeView: React.FC<HomeViewProps> = ({
       {/* Hero Banner */}
       <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 text-white p-6 shadow-lg border border-blue-900/40">
         <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-blue-500/20 border border-blue-400/30 flex items-center justify-center">
-              <Anchor className="w-6 h-6 text-cyan-300" />
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            <div className="w-12 h-12 rounded-2xl bg-blue-500/20 border border-blue-400/30 flex items-center justify-center shrink-0">
+              {profile === 'engine' ? (
+                <PropellerIcon className="w-6 h-6 text-cyan-300" />
+              ) : (
+                <Anchor className="w-6 h-6 text-cyan-300" />
+              )}
             </div>
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight">{t(lang, 'appTitle')}</h1>
-              <p className="text-xs text-blue-200/80">{t(lang, 'appSubtitle')}</p>
+            <div className="min-w-0 flex-1">
+              {editingName ? (
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    value={draftName}
+                    onChange={(e) => setDraftName(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') saveCadetName();
+                      if (e.key === 'Escape') setEditingName(false);
+                    }}
+                    maxLength={32}
+                    autoFocus
+                    placeholder={t(lang, 'cadetNamePlaceholder')}
+                    className="w-full max-w-[190px] rounded-lg bg-white/10 border border-cyan-400/50 px-2.5 py-1 text-sm font-bold text-white placeholder-blue-200/50 focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                  />
+                  <button
+                    onClick={saveCadetName}
+                    aria-label={t(lang, 'saveChanges')}
+                    className="p-1.5 rounded-lg bg-emerald-500/25 text-emerald-300 hover:bg-emerald-500/40 transition shrink-0"
+                  >
+                    <Check className="w-4 h-4" />
+                  </button>
+                  <button
+                    onClick={() => setEditingName(false)}
+                    aria-label={t(lang, 'cancel')}
+                    className="p-1.5 rounded-lg bg-white/10 text-slate-300 hover:bg-white/20 transition shrink-0"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <h1 className="text-xl sm:text-2xl font-bold tracking-tight truncate">
+                    {cadetName || t(lang, 'defaultCadetName')}
+                  </h1>
+                  <button
+                    onClick={startEditName}
+                    title={t(lang, 'editCadetName')}
+                    aria-label={t(lang, 'editCadetName')}
+                    className="p-1.5 rounded-lg bg-white/10 text-blue-200 hover:text-white hover:bg-white/20 transition shrink-0"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
+              <div className="mt-1 flex items-center gap-2">
+                <span
+                  className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${rankInfo.badgeClass}`}
+                >
+                  {(officerUnlocked || correctPct > 75) && <Award className="w-3 h-3" />}
+                  {rankInfo.label}
+                </span>
+                <span className="text-[11px] font-semibold text-blue-200/75">
+                  {Math.round(correctPct)}%
+                </span>
+              </div>
             </div>
           </div>
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-            <ShieldCheck className="w-3.5 h-3.5" />
-            {t(lang, 'offlineBadge')}
-          </span>
         </div>
 
         <div className="grid grid-cols-3 gap-3 mt-5">

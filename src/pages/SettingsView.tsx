@@ -6,9 +6,11 @@ import {
   ArrowUpDown,
   RotateCcw,
   Moon,
-  Anchor
+  Ship,
+  Anchor,
+  Compass
 } from 'lucide-react';
-import type { Language, ThemeMode } from '../types';
+import type { Language, ThemeMode, UserProfile } from '../types';
 import { t } from '../i18n/translations';
 import {
   DEFAULT_NAV_LAYOUT,
@@ -18,6 +20,8 @@ import {
 
 interface SettingsViewProps {
   lang: Language;
+  profile: UserProfile;
+  onChangeProfile: (p: UserProfile) => void;
   layout: NavLayout;
   onChangeLayout: (next: NavLayout) => void;
   currentTheme: ThemeMode;
@@ -27,6 +31,8 @@ interface SettingsViewProps {
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
   lang,
+  profile,
+  onChangeProfile,
   layout,
   onChangeLayout,
   currentTheme,
@@ -61,28 +67,71 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     onChangeLayout({ bottom: nextBottom, drawer: nextDrawer });
   };
 
+  const applyQuickPreset = (preset: NavItemId[]) => {
+    const chosen = preset.slice(0, 4);
+    const chosenSet = new Set<NavItemId>(chosen);
+    const remaining: NavItemId[] = [];
+    for (const id of [...layout.bottom, ...layout.drawer]) {
+      if (!chosenSet.has(id) && !remaining.includes(id)) {
+        remaining.push(id);
+      }
+    }
+    onChangeLayout({ bottom: chosen, drawer: remaining });
+  };
+
   return (
     <div className="space-y-4 pb-24">
       {/* Header */}
       <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-sm flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5">
-          <div className="w-10 h-10 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-white flex items-center justify-center">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-10 h-10 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-white flex items-center justify-center shrink-0">
             <Settings className="w-5 h-5" />
           </div>
-          <div>
-            <h2 className="text-base font-extrabold">{t(lang, 'settingsTitle')}</h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+          <div className="min-w-0">
+            <h2 className="text-base font-extrabold truncate">{t(lang, 'settingsTitle')}</h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2">
               {t(lang, 'settingsSubtitle')}
             </p>
           </div>
         </div>
         <button
           onClick={() => onChangeLayout(DEFAULT_NAV_LAYOUT)}
-          className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold hover:text-blue-400"
+          className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold hover:text-blue-400 shrink-0"
         >
           <RotateCcw className="w-3.5 h-3.5" />
           <span>{lang === 'es' ? 'Restaurar' : 'Reset'}</span>
         </button>
+      </div>
+
+      {/* Department Profile Quick Switch */}
+      <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-sm space-y-2.5">
+        <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-400">
+          {lang === 'es' ? 'Perfil Operativo' : 'Department Profile'}
+        </h3>
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            onClick={() => onChangeProfile('deck')}
+            className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-bold border transition ${
+              profile === 'deck'
+                ? 'bg-cyan-500 text-slate-950 border-cyan-500 shadow-sm'
+                : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-300'
+            }`}
+          >
+            <Anchor className="w-4 h-4 shrink-0" />
+            <span>{lang === 'es' ? 'Cubierta' : 'Deck'}</span>
+          </button>
+          <button
+            onClick={() => onChangeProfile('engine')}
+            className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-bold border transition ${
+              profile === 'engine'
+                ? 'bg-cyan-500 text-slate-950 border-cyan-500 shadow-sm'
+                : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-300'
+            }`}
+          >
+            <Compass className="w-4 h-4 shrink-0" />
+            <span>{lang === 'es' ? 'Máquinas' : 'Engine'}</span>
+          </button>
+        </div>
       </div>
 
       {/* Theme Selector (Dark & Maritime only) */}
@@ -94,7 +143,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           {(
             [
               { id: 'dark', icon: Moon, label: t(lang, 'themeDark') },
-              { id: 'maritime', icon: Anchor, label: t(lang, 'themeMaritime') }
+              { id: 'maritime', icon: Ship, label: t(lang, 'themeMaritime') }
             ] as const
           ).map((th) => {
             const Icon = th.icon;
@@ -109,11 +158,32 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-300'
                 }`}
               >
-                <Icon className="w-4 h-4" />
+                <Icon className="w-4 h-4 shrink-0" />
                 <span>{th.label}</span>
               </button>
             );
           })}
+        </div>
+      </div>
+
+      {/* Quick Presets for Bottom Navigation */}
+      <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-sm space-y-2.5">
+        <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-400">
+          {lang === 'es' ? 'Accesos Rápidos Sugeridos' : 'Quick Bar Presets'}
+        </h3>
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            onClick={() => applyQuickPreset(['home', 'tools', 'emergency', 'glossary'])}
+            className="py-2 px-3 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 hover:bg-blue-600/20 border border-slate-200 dark:border-slate-700 text-left truncate"
+          >
+            {lang === 'es' ? 'Guardia y Maniobra' : 'Watch & Ops'}
+          </button>
+          <button
+            onClick={() => applyQuickPreset(['home', 'bank', 'stats', 'starred'])}
+            className="py-2 px-3 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 hover:bg-blue-600/20 border border-slate-200 dark:border-slate-700 text-left truncate"
+          >
+            {lang === 'es' ? 'Estudio y Examen' : 'Study & Exams'}
+          </button>
         </div>
       </div>
 
@@ -134,13 +204,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           {layout.bottom.map((id, idx) => (
             <div
               key={id}
-              className="flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700"
+              className="flex items-center justify-between gap-2 p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700"
             >
-              <div className="flex items-center gap-2.5 min-w-0">
+              <div className="flex items-center gap-2 min-w-0">
                 <span className="w-6 h-6 rounded-lg bg-blue-600 text-white text-xs font-black flex items-center justify-center shrink-0">
                   {idx + 1}
                 </span>
-                <span className="text-sm font-bold truncate">{getNavLabel(id)}</span>
+                <span className="text-xs sm:text-sm font-bold truncate">{getNavLabel(id)}</span>
               </div>
               <div className="flex items-center gap-1 shrink-0">
                 <button
@@ -189,9 +259,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           {layout.drawer.map((id, idx) => (
             <div
               key={id}
-              className="flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700"
+              className="flex items-center justify-between gap-2 p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700"
             >
-              <span className="text-sm font-bold truncate">{getNavLabel(id)}</span>
+              <span className="text-xs sm:text-sm font-bold truncate">{getNavLabel(id)}</span>
               <div className="flex items-center gap-1 shrink-0">
                 <button
                   onClick={() => moveInList('drawer', idx, -1)}

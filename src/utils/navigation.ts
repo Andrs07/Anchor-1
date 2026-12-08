@@ -14,7 +14,6 @@ export const ALL_NAV_IDS: NavItemId[] = [
   'starred',
   'emergency',
   'certs',
-  'flashcards',
   'tools',
   'guide',
   'glossary',
@@ -23,7 +22,7 @@ export const ALL_NAV_IDS: NavItemId[] = [
 
 export const DEFAULT_NAV_LAYOUT: NavLayout = {
   bottom: ['home', 'bank', 'stats', 'starred'],
-  drawer: ['emergency', 'certs', 'flashcards', 'tools', 'guide', 'glossary', 'import']
+  drawer: ['emergency', 'certs', 'tools', 'guide', 'glossary', 'import']
 };
 
 const STORAGE_KEY = 'anchor_nav_layout_v1';

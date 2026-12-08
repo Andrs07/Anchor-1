@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Anchor,
-  Home,
   BookMarked,
   BarChart3,
   Star,
@@ -13,7 +12,7 @@ import {
   X,
   Compass,
   Wrench,
-  Layers,
+  Ship,
   FileBadge2,
   ShieldAlert,
   Settings
@@ -46,7 +45,6 @@ import { ImportManagerView } from './pages/ImportManagerView';
 import { GlossaryView } from './pages/GlossaryView';
 import { ReferenceGuideView } from './pages/ReferenceGuideView';
 import { ToolsView } from './pages/ToolsView';
-import { FlashcardsView } from './pages/FlashcardsView';
 import { CertificatesView } from './pages/CertificatesView';
 import { EmergencyGuideView } from './pages/EmergencyGuideView';
 import { SettingsView } from './pages/SettingsView';
@@ -57,6 +55,40 @@ import {
   type NavLayout
 } from './utils/navigation';
 
+const QuestionMarkIcon: React.FC<{ className?: string }> = ({ className = 'w-5 h-5' }) => (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2.4"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={className}
+  >
+    <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+    <circle cx="12" cy="17.5" r="1" fill="currentColor" stroke="none" />
+  </svg>
+);
+
+const PropellerIcon: React.FC<{ className?: string }> = ({ className = 'w-5 h-5' }) => (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={className}
+  >
+    <circle cx="12" cy="12" r="2.2" />
+    <path d="M10.7 10.1C9.2 6.5 9.8 2.6 12 2.6c2.2 0 2.8 3.9 1.3 7.5" />
+    <path d="M10.7 10.1C9.2 6.5 9.8 2.6 12 2.6c2.2 0 2.8 3.9 1.3 7.5" transform="rotate(120 12 12)" />
+    <path d="M10.7 10.1C9.2 6.5 9.8 2.6 12 2.6c2.2 0 2.8 3.9 1.3 7.5" transform="rotate(240 12 12)" />
+  </svg>
+);
+
 const THEME_ORDER: ThemeMode[] = ['dark', 'maritime'];
 
 const NAV_META: Record<
@@ -64,24 +96,24 @@ const NAV_META: Record<
   { icon: React.ComponentType<{ className?: string }>; drawerAccent: string; activeBg: string }
 > = {
   home: {
-    icon: Home,
-    drawerAccent: 'text-slate-200 hover:bg-slate-800',
-    activeBg: 'bg-blue-600 text-white'
+    icon: QuestionMarkIcon,
+    drawerAccent: 'bg-sky-950/45 text-sky-300 hover:bg-sky-900/45',
+    activeBg: 'bg-sky-600 text-white'
   },
   bank: {
     icon: BookMarked,
-    drawerAccent: 'text-slate-200 hover:bg-slate-800',
-    activeBg: 'bg-blue-600 text-white'
+    drawerAccent: 'bg-violet-950/45 text-violet-300 hover:bg-violet-900/45',
+    activeBg: 'bg-violet-600 text-white'
   },
   stats: {
     icon: BarChart3,
-    drawerAccent: 'text-slate-200 hover:bg-slate-800',
-    activeBg: 'bg-blue-600 text-white'
+    drawerAccent: 'bg-lime-950/45 text-lime-300 hover:bg-lime-900/45',
+    activeBg: 'bg-lime-600 text-slate-950'
   },
   starred: {
     icon: Star,
-    drawerAccent: 'text-amber-300 hover:bg-slate-800',
-    activeBg: 'bg-amber-600 text-white'
+    drawerAccent: 'bg-amber-950/45 text-amber-300 hover:bg-amber-900/45',
+    activeBg: 'bg-amber-500 text-slate-950'
   },
   emergency: {
     icon: ShieldAlert,
@@ -92,11 +124,6 @@ const NAV_META: Record<
     icon: FileBadge2,
     drawerAccent: 'bg-teal-950/40 text-teal-300 hover:bg-teal-900/40',
     activeBg: 'bg-teal-600 text-white'
-  },
-  flashcards: {
-    icon: Layers,
-    drawerAccent: 'bg-purple-950/40 text-purple-300 hover:bg-purple-900/40',
-    activeBg: 'bg-purple-600 text-white'
   },
   tools: {
     icon: Wrench,
@@ -214,8 +241,6 @@ export function App() {
           return t(lang, 'navEmergency');
         case 'certs':
           return t(lang, 'navCerts');
-        case 'flashcards':
-          return t(lang, 'navFlashcards');
         case 'tools':
           return t(lang, 'navTools');
         case 'guide':
@@ -279,30 +304,46 @@ export function App() {
     );
   }
 
+  const isOfficer = (() => {
+    try {
+      if (localStorage.getItem('anchor_officer_unlocked_v1') === 'true') return true;
+    } catch {
+      // ignore
+    }
+    if (questions.length === 0) return false;
+    let correct = 0;
+    for (const q of questions) {
+      const st = statsMap[q.id];
+      if (st && st.correctCount > 0 && !st.isWrongPending) correct++;
+    }
+    return (correct / questions.length) * 100 > 75;
+  })();
+
+  const drawerRankLabel = isOfficer
+    ? profile === 'engine'
+      ? t(lang, 'drawerEngineOfficer')
+      : t(lang, 'drawerDeckOfficer')
+    : t(lang, 'drawerCadet');
+
   const currentTheme: ThemeMode = settings.theme === 'dark' ? 'dark' : 'maritime';
-  const ThemeIcon = currentTheme === 'dark' ? Moon : Anchor;
+  const ThemeIcon = currentTheme === 'dark' ? Moon : Ship;
   const themeLabel = currentTheme === 'dark' ? t(lang, 'themeDark') : t(lang, 'themeMaritime');
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-950 text-slate-100 overflow-x-hidden">
       {/* Top App Bar */}
-      <header className="sticky top-0 z-20 bg-slate-900/90 backdrop-blur border-b border-slate-800 px-4 pb-3.5 safe-top">
-        <div className="max-w-3xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
+      <header className="top-app-bar sticky top-0 z-20 bg-slate-900/90 backdrop-blur border-b border-slate-800 px-4 pb-3.5 safe-top">
+        <div className="max-w-3xl mx-auto flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
             <button
               onClick={() => setDrawerOpen(true)}
               aria-label={t(lang, 'menuLabel')}
-              className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg bg-slate-800 text-slate-200 hover:bg-slate-700 transition"
+              className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg bg-slate-800 text-slate-200 hover:bg-slate-700 transition shrink-0"
             >
               <Menu className="w-5 h-5" />
             </button>
-            <img
-              src="./icon.png"
-              alt="Anchor"
-              className="w-8 h-8 rounded-lg shadow-sm border border-blue-500/30"
-            />
-            <span className="font-black text-lg tracking-tight text-white">
-              {t(lang, 'appName')}
+            <span className="font-black text-lg tracking-tight text-white truncate">
+              {tab === 'settings' ? t(lang, 'navSettings') : getNavLabel(tab)}
             </span>
           </div>
 
@@ -333,14 +374,20 @@ export function App() {
             className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs"
             onClick={() => setDrawerOpen(false)}
           />
-          <aside className="relative z-50 w-72 max-w-[82vw] h-full bg-slate-900 border-r border-slate-800 shadow-2xl flex flex-col safe-top safe-bottom">
+          <aside className="side-drawer-panel relative z-50 w-72 max-w-[84vw] h-full bg-slate-900 border-r border-slate-800 shadow-2xl flex flex-col safe-top safe-bottom">
             <div className="px-5 pb-4 border-b border-slate-800 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <img src="./icon.png" alt="Anchor" className="w-9 h-9 rounded-lg shadow" />
+                <div className="w-9 h-9 rounded-xl bg-blue-500/20 border border-blue-400/30 flex items-center justify-center shrink-0">
+                  {profile === 'engine' ? (
+                    <PropellerIcon className="w-5 h-5 text-cyan-300" />
+                  ) : (
+                    <Anchor className="w-5 h-5 text-cyan-300" />
+                  )}
+                </div>
                 <div>
                   <div className="font-black text-base leading-tight">{t(lang, 'appName')}</div>
-                  <div className="text-[11px] text-slate-400">
-                    {t(lang, 'appSubtitle')}
+                  <div className="text-xs font-semibold text-cyan-300">
+                    {drawerRankLabel}
                   </div>
                 </div>
               </div>
@@ -397,7 +444,8 @@ export function App() {
       )}
 
       {/* Main Content */}
-      <main className="flex-1 max-w-3xl w-full mx-auto px-4 pt-5">
+      <main className="flex-1 max-w-3xl w-full mx-auto px-3.5 sm:px-4 pt-4">
+        <div key={tab} className="page-transition">
         {tab === 'home' && (
           <HomeView
             lang={lang}
@@ -444,12 +492,13 @@ export function App() {
         {tab === 'glossary' && <GlossaryView lang={lang} />}
         {tab === 'guide' && <ReferenceGuideView lang={lang} />}
         {tab === 'tools' && <ToolsView lang={lang} profile={profile} />}
-        {tab === 'flashcards' && <FlashcardsView lang={lang} questions={questions} />}
         {tab === 'certs' && <CertificatesView lang={lang} />}
-        {tab === 'emergency' && <EmergencyGuideView lang={lang} />}
+        {tab === 'emergency' && <EmergencyGuideView lang={lang} profile={profile} />}
         {tab === 'settings' && (
           <SettingsView
             lang={lang}
+            profile={profile}
+            onChangeProfile={handleChangeProfile}
             layout={navLayout}
             onChangeLayout={handleChangeLayout}
             currentTheme={currentTheme}
@@ -457,6 +506,7 @@ export function App() {
             getNavLabel={getNavLabel}
           />
         )}
+        </div>
       </main>
 
       {/* Customizable Bottom Navigation Bar (Pure Black in Dark Mode) */}
@@ -472,14 +522,15 @@ export function App() {
               <button
                 key={id}
                 onClick={() => navigateToTab(id)}
-                className={`flex flex-col items-center justify-center py-2.5 gap-1 text-[11px] font-bold transition ${
+                aria-label={getNavLabel(id)}
+                title={getNavLabel(id)}
+                className={`flex items-center justify-center py-3.5 transition ${
                   active
                     ? 'text-blue-400'
                     : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
-                <Icon className={`w-5 h-5 ${active ? 'scale-110' : ''} transition-transform`} />
-                <span className="truncate max-w-full px-1">{getNavLabel(id)}</span>
+                <Icon className={`w-6 h-6 ${active ? 'scale-110' : ''} transition-transform`} />
               </button>
             );
           })}

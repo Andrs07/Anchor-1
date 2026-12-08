@@ -68,7 +68,7 @@ export interface QuizConfig {
   durationSec?: number; // only for exam mode
 }
 
-export type ActiveTab = 'home' | 'bank' | 'stats' | 'starred' | 'import' | 'glossary' | 'guide' | 'tools' | 'flashcards' | 'certs' | 'emergency' | 'settings';
+export type ActiveTab = 'home' | 'bank' | 'stats' | 'starred' | 'import' | 'glossary' | 'guide' | 'tools' | 'certs' | 'emergency' | 'settings';
 
 export interface GlossaryTerm {
   id: string;
@@ -78,4 +78,5 @@ export interface GlossaryTerm {
   category: 'SMCP' | 'VTS' | 'LSA' | 'FFS' | 'ES' | 'NORMATIVA';
   definition: BilingualText;
   tip?: BilingualText;
+  example?: BilingualText;
 }

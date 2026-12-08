@@ -8,7 +8,9 @@ import {
   Gauge,
   RotateCcw,
   CheckSquare,
-  Square
+  Square,
+  Copy,
+  Check
 } from 'lucide-react';
 import type { Language, UserProfile } from '../types';
 import { t } from '../i18n/translations';
@@ -19,7 +21,7 @@ interface ToolsViewProps {
 }
 
 type ToolTab = 'interp' | 'ops' | 'converter' | 'eta' | 'checklists';
-type OpsSubTab = 'bunkering' | 'slip' | 'draft' | 'electrical';
+type OpsSubTab = 'bunkering' | 'slip' | 'draft' | 'electrical' | 'sfoc' | 'horizon';
 type InterpMode = 'linear' | 'double';
 type ConvCat = 'speed' | 'distance' | 'length' | 'pressure' | 'temp';
 type ChecklistKey = 'bridge' | 'engine' | 'psc' | 'drills';
@@ -201,6 +203,25 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ lang, profile }) => {
   const [elecI, setElecI] = useState<string>('120');
   const [elecPf, setElecPf] = useState<string>('0.8');
 
+  // SFOC Calculator (g/kWh & daily consumption)
+  const [sfocPowerKw, setSfocPowerKw] = useState<string>('4500');
+  const [sfocLoadPct, setSfocLoadPct] = useState<string>('80');
+  const [sfocGramsKwh, setSfocGramsKwh] = useState<string>('185');
+
+  // Horizon & Visibility Calculator (Geo + Dip / Refraction)
+  const [obsHeightM, setObsHeightM] = useState<string>('18');
+  const [lightHeightM, setLightHeightM] = useState<string>('24');
+  const [visRangeNm, setVisRangeNm] = useState<string>('12');
+
+  // Quick copy state
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const copyValue = (key: string, text: string) => {
+    if (!text || text === '—') return;
+    navigator.clipboard?.writeText(text).catch(() => {});
+    setCopiedKey(key);
+    setTimeout(() => setCopiedKey((prev) => (prev === key ? null : prev)), 1500);
+  };
+
   // ETA / Fuel calculator state
   const [distanceNm, setDistanceNm] = useState<string>('240');
   const [speedKn, setSpeedKn] = useState<string>('12');
@@ -212,10 +233,10 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ lang, profile }) => {
   useEffect(() => {
     if (profile === 'deck') {
       if (subTab === 'interp') setSubTab('ops');
-      if (opsTab === 'bunkering' || opsTab === 'electrical') setOpsTab('draft');
+      if (opsTab === 'bunkering' || opsTab === 'electrical' || opsTab === 'sfoc') setOpsTab('draft');
       if (activeChecklist === 'engine') setActiveChecklist('bridge');
     } else {
-      if (opsTab === 'draft') setOpsTab('bunkering');
+      if (opsTab === 'draft' || opsTab === 'horizon') setOpsTab('bunkering');
       if (activeChecklist === 'bridge') setActiveChecklist('engine');
     }
   }, [profile]);
@@ -317,6 +338,35 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ lang, profile }) => {
   const nSqSpd = parseFloat(squatSpd);
   const validSquat = Number.isFinite(nCb) && Number.isFinite(nSqSpd) && nCb > 0 && nSqSpd >= 0;
   const squatM = validSquat ? ((squatConfined ? 2 : 1) * nCb * nSqSpd * nSqSpd) / 100 : NaN;
+
+  // SFOC math: Effective kW = MCR * (load%/100), Fuel (t/day) = (kW * g/kWh * 24) / 1,000,000
+  const nSfocKw = parseFloat(sfocPowerKw);
+  const nSfocLoad = parseFloat(sfocLoadPct);
+  const nSfocG = parseFloat(sfocGramsKwh);
+  const validSfoc =
+    Number.isFinite(nSfocKw) &&
+    Number.isFinite(nSfocLoad) &&
+    Number.isFinite(nSfocG) &&
+    nSfocKw > 0 &&
+    nSfocLoad >= 0 &&
+    nSfocG > 0;
+  const effPowerKw = validSfoc ? (nSfocKw * nSfocLoad) / 100 : NaN;
+  const sfocTonsDay = validSfoc ? (effPowerKw * nSfocG * 24) / 1_000_000 : NaN;
+  const sfocKgHour = validSfoc ? (effPowerKw * nSfocG) / 1000 : NaN;
+
+  // Horizon & Visibility math (standard refraction factor 0.0827 => d_NM ≈ 2.08 * sqrt(h_m))
+  const nObsH = parseFloat(obsHeightM);
+  const nLightH = parseFloat(lightHeightM);
+  const nVisNm = parseFloat(visRangeNm);
+  const validObs = Number.isFinite(nObsH) && nObsH >= 0;
+  const validLight = Number.isFinite(nLightH) && nLightH >= 0;
+  const obsHorNm = validObs ? 2.08 * Math.sqrt(nObsH) : NaN;
+  const lightHorNm = validLight ? 2.08 * Math.sqrt(nLightH) : NaN;
+  const geoRangeNm = validObs && validLight ? obsHorNm + lightHorNm : NaN;
+  const finalVisNm =
+    Number.isFinite(geoRangeNm) && Number.isFinite(nVisNm) && nVisNm > 0
+      ? Math.min(geoRangeNm, nVisNm)
+      : geoRangeNm;
 
   // 3-Phase Electrical math: S(kVA) = sqrt(3)*V*I/1000, P(kW) = S*pf, Q(kVAR) = S*sin(acos(pf))
   const nV = parseFloat(elecV);
@@ -693,10 +743,12 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ lang, profile }) => {
               ? [
                   { id: 'bunkering' as const, es: 'Bunkering', en: 'Bunkering' },
                   { id: 'slip' as const, es: 'Slip', en: 'Slip' },
-                  { id: 'electrical' as const, es: 'Eléctrica', en: '3-Phase' }
+                  { id: 'electrical' as const, es: 'Eléctrica', en: '3-Phase' },
+                  { id: 'sfoc' as const, es: 'SFOC / Fuel', en: 'SFOC / Fuel' }
                 ]
               : [
                   { id: 'draft' as const, es: 'Calados', en: 'Drafts' },
+                  { id: 'horizon' as const, es: 'Horizonte', en: 'Horizon' },
                   { id: 'slip' as const, es: 'Slip', en: 'Slip' }
                 ]
             ).map((s) => (
@@ -900,6 +952,179 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ lang, profile }) => {
                   </span>
                 </div>
               </div>
+            </div>
+          )}
+
+          {opsTab === 'sfoc' && (
+            <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-sm space-y-3">
+              <h3 className="font-extrabold text-sm">
+                {lang === 'es'
+                  ? 'Consumo Específico (SFOC) y Consumo Diario'
+                  : 'Specific Fuel Oil Consumption (SFOC) & Daily Fuel'}
+              </h3>
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 mb-1">
+                    {lang === 'es' ? 'MCR / Potencia (kW)' : 'MCR / Power (kW)'}
+                  </label>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    value={sfocPowerKw}
+                    onChange={(e) => setSfocPowerKw(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-2 text-xs font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 mb-1">
+                    {lang === 'es' ? 'Carga (%)' : 'Load (%)'}
+                  </label>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    value={sfocLoadPct}
+                    onChange={(e) => setSfocLoadPct(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-2 text-xs font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 mb-1">
+                    SFOC (g/kWh)
+                  </label>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    value={sfocGramsKwh}
+                    onChange={(e) => setSfocGramsKwh(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-2 text-xs font-bold"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 pt-1">
+                <div className="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 flex items-center justify-between">
+                  <div>
+                    <div className="text-[10px] font-bold uppercase text-blue-600 dark:text-cyan-300">
+                      {lang === 'es' ? 'Consumo / Día' : 'Daily Fuel'}
+                    </div>
+                    <div className="text-lg font-black font-mono">
+                      {Number.isFinite(sfocTonsDay) ? `${sfocTonsDay.toFixed(2)} t/d` : '—'}
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => copyValue('sfoc_day', Number.isFinite(sfocTonsDay) ? `${sfocTonsDay.toFixed(2)} t/d` : '—')}
+                    className="p-2 rounded-lg bg-white/80 dark:bg-slate-800 text-slate-500 hover:text-cyan-400"
+                    title={lang === 'es' ? 'Copiar' : 'Copy'}
+                  >
+                    {copiedKey === 'sfoc_day' ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
+                  </button>
+                </div>
+
+                <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 flex items-center justify-between">
+                  <div>
+                    <div className="text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-300">
+                      {lang === 'es' ? 'Consumo / Hora' : 'Hourly Fuel'}
+                    </div>
+                    <div className="text-lg font-black font-mono">
+                      {Number.isFinite(sfocKgHour) ? `${sfocKgHour.toFixed(1)} kg/h` : '—'}
+                    </div>
+                    <div className="text-[10px] text-slate-400">
+                      {Number.isFinite(effPowerKw) ? `${effPowerKw.toFixed(0)} kW` : ''}
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => copyValue('sfoc_hr', Number.isFinite(sfocKgHour) ? `${sfocKgHour.toFixed(1)} kg/h` : '—')}
+                    className="p-2 rounded-lg bg-white/80 dark:bg-slate-800 text-slate-500 hover:text-emerald-400"
+                    title={lang === 'es' ? 'Copiar' : 'Copy'}
+                  >
+                    {copiedKey === 'sfoc_hr' ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {opsTab === 'horizon' && (
+            <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-sm space-y-3">
+              <h3 className="font-extrabold text-sm">
+                {lang === 'es'
+                  ? 'Distancia al Horizonte y Alcance de Luz'
+                  : 'Distance to Horizon & Luminous Range'}
+              </h3>
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 mb-1">
+                    {lang === 'es' ? 'Alt. Ojo (m)' : 'Eye Height (m)'}
+                  </label>
+                  <input
+                    type="number"
+                    step="0.5"
+                    inputMode="decimal"
+                    value={obsHeightM}
+                    onChange={(e) => setObsHeightM(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-2 text-xs font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 mb-1">
+                    {lang === 'es' ? 'Alt. Luz (m)' : 'Light Elev. (m)'}
+                  </label>
+                  <input
+                    type="number"
+                    step="0.5"
+                    inputMode="decimal"
+                    value={lightHeightM}
+                    onChange={(e) => setLightHeightM(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-2 text-xs font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 mb-1">
+                    {lang === 'es' ? 'Alcance Carta (NM)' : 'Nominal (NM)'}
+                  </label>
+                  <input
+                    type="number"
+                    step="0.5"
+                    inputMode="decimal"
+                    value={visRangeNm}
+                    onChange={(e) => setVisRangeNm(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-2 text-xs font-bold"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 pt-1">
+                <div className="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800">
+                  <div className="text-[10px] font-bold uppercase text-blue-600 dark:text-cyan-300">
+                    {lang === 'es' ? 'Horizonte Observador' : 'Observer Horizon'}
+                  </div>
+                  <div className="text-lg font-black font-mono">
+                    {Number.isFinite(obsHorNm) ? `${obsHorNm.toFixed(2)} NM` : '—'}
+                  </div>
+                </div>
+                <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 flex items-center justify-between">
+                  <div>
+                    <div className="text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-300">
+                      {lang === 'es' ? 'Visibilidad Máx.' : 'Max Sighting'}
+                    </div>
+                    <div className="text-lg font-black font-mono">
+                      {Number.isFinite(finalVisNm) ? `${finalVisNm.toFixed(2)} NM` : '—'}
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => copyValue('vis_nm', Number.isFinite(finalVisNm) ? `${finalVisNm.toFixed(2)} NM` : '—')}
+                    className="p-2 rounded-lg bg-white/80 dark:bg-slate-800 text-slate-500 hover:text-emerald-400"
+                    title={lang === 'es' ? 'Copiar' : 'Copy'}
+                  >
+                    {copiedKey === 'vis_nm' ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+              <p className="text-[11px] text-slate-500">
+                {lang === 'es'
+                  ? `Distancia geográfica total (ojo + luz): ${Number.isFinite(geoRangeNm) ? `${geoRangeNm.toFixed(2)} NM` : '—'}. Limitada por alcance nominal en carta si aplica.`
+                  : `Total geographic range (eye + light): ${Number.isFinite(geoRangeNm) ? `${geoRangeNm.toFixed(2)} NM` : '—'}. Capped by charted nominal range if lower.`}
+              </p>
             </div>
           )}
 
@@ -1140,7 +1365,10 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ lang, profile }) => {
                 <h3 className="font-extrabold text-sm">{currentList[lang]}</h3>
                 <p className="text-xs text-slate-500">
                   {doneCount} / {currentList.items.length}{' '}
-                  {lang === 'es' ? 'completados' : 'completed'}
+                  {lang === 'es' ? 'completados' : 'completed'} ·{' '}
+                  <span className="font-bold text-emerald-500">
+                    {currentList.items.length > 0 ? Math.round((doneCount / currentList.items.length) * 100) : 0}%
+                  </span>
                 </p>
               </div>
               <button
