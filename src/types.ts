@@ -1,5 +1,6 @@
 export type Language = 'es' | 'en';
-export type ThemeMode = 'light' | 'dark' | 'maritime';
+export type ThemeMode = 'dark' | 'maritime';
+export type UserProfile = 'deck' | 'engine';
 
 export interface BilingualText {
   en: string;
@@ -67,7 +68,7 @@ export interface QuizConfig {
   durationSec?: number; // only for exam mode
 }
 
-export type ActiveTab = 'home' | 'bank' | 'stats' | 'starred' | 'import' | 'glossary' | 'guide' | 'tools' | 'flashcards' | 'certs' | 'emergency';
+export type ActiveTab = 'home' | 'bank' | 'stats' | 'starred' | 'import' | 'glossary' | 'guide' | 'tools' | 'flashcards' | 'certs' | 'emergency' | 'settings';
 
 export interface GlossaryTerm {
   id: string;

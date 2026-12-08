@@ -10,11 +10,12 @@ import {
   CheckSquare,
   Square
 } from 'lucide-react';
-import type { Language } from '../types';
+import type { Language, UserProfile } from '../types';
 import { t } from '../i18n/translations';
 
 interface ToolsViewProps {
   lang: Language;
+  profile: UserProfile;
 }
 
 type ToolTab = 'interp' | 'ops' | 'converter' | 'eta' | 'checklists';
@@ -25,7 +26,7 @@ type ChecklistKey = 'bridge' | 'engine' | 'psc' | 'drills';
 
 interface UnitDef {
   id: string;
-  label: string;
+  label: { es: string; en: string };
   toBase: (v: number) => number;
   fromBase: (v: number) => number;
 }
@@ -35,49 +36,49 @@ const CONVERTERS: Record<ConvCat, { es: string; en: string; units: UnitDef[] }> 
     es: 'Velocidad',
     en: 'Speed',
     units: [
-      { id: 'kn', label: 'Nudos (kn)', toBase: (v) => v * 0.514444, fromBase: (v) => v / 0.514444 },
-      { id: 'kmh', label: 'km/h', toBase: (v) => v / 3.6, fromBase: (v) => v * 3.6 },
-      { id: 'ms', label: 'm/s', toBase: (v) => v, fromBase: (v) => v },
-      { id: 'mph', label: 'mph', toBase: (v) => v * 0.44704, fromBase: (v) => v / 0.44704 }
+      { id: 'kn', label: { es: 'Nudos (kn)', en: 'Knots (kn)' }, toBase: (v) => v * 0.514444, fromBase: (v) => v / 0.514444 },
+      { id: 'kmh', label: { es: 'km/h', en: 'km/h' }, toBase: (v) => v / 3.6, fromBase: (v) => v * 3.6 },
+      { id: 'ms', label: { es: 'm/s', en: 'm/s' }, toBase: (v) => v, fromBase: (v) => v },
+      { id: 'mph', label: { es: 'mph', en: 'mph' }, toBase: (v) => v * 0.44704, fromBase: (v) => v / 0.44704 }
     ]
   },
   distance: {
     es: 'Distancia',
     en: 'Distance',
     units: [
-      { id: 'nm', label: 'Millas Náuticas (NM)', toBase: (v) => v * 1852, fromBase: (v) => v / 1852 },
-      { id: 'km', label: 'Kilómetros (km)', toBase: (v) => v * 1000, fromBase: (v) => v / 1000 },
-      { id: 'cables', label: 'Cables (0.1 NM)', toBase: (v) => v * 185.2, fromBase: (v) => v / 185.2 },
-      { id: 'mi', label: 'Millas terrestres (mi)', toBase: (v) => v * 1609.344, fromBase: (v) => v / 1609.344 }
+      { id: 'nm', label: { es: 'Millas Náuticas (NM)', en: 'Nautical Miles (NM)' }, toBase: (v) => v * 1852, fromBase: (v) => v / 1852 },
+      { id: 'km', label: { es: 'Kilómetros (km)', en: 'Kilometres (km)' }, toBase: (v) => v * 1000, fromBase: (v) => v / 1000 },
+      { id: 'cables', label: { es: 'Cables (0.1 NM)', en: 'Cables (0.1 NM)' }, toBase: (v) => v * 185.2, fromBase: (v) => v / 185.2 },
+      { id: 'mi', label: { es: 'Millas terrestres (mi)', en: 'Statute Miles (mi)' }, toBase: (v) => v * 1609.344, fromBase: (v) => v / 1609.344 }
     ]
   },
   length: {
     es: 'Profundidad / Cadena',
     en: 'Depth / Chain',
     units: [
-      { id: 'm', label: 'Metros (m)', toBase: (v) => v, fromBase: (v) => v },
-      { id: 'ft', label: 'Pies (ft)', toBase: (v) => v * 0.3048, fromBase: (v) => v / 0.3048 },
-      { id: 'fm', label: 'Brazas (Fathoms)', toBase: (v) => v * 1.8288, fromBase: (v) => v / 1.8288 },
-      { id: 'shackle', label: 'Grilletes (Shackles · 27.5m)', toBase: (v) => v * 27.432, fromBase: (v) => v / 27.432 }
+      { id: 'm', label: { es: 'Metros (m)', en: 'Metres (m)' }, toBase: (v) => v, fromBase: (v) => v },
+      { id: 'ft', label: { es: 'Pies (ft)', en: 'Feet (ft)' }, toBase: (v) => v * 0.3048, fromBase: (v) => v / 0.3048 },
+      { id: 'fm', label: { es: 'Brazas (fm)', en: 'Fathoms (fm)' }, toBase: (v) => v * 1.8288, fromBase: (v) => v / 1.8288 },
+      { id: 'shackle', label: { es: 'Grilletes (27.5 m)', en: 'Shackles (27.5 m)' }, toBase: (v) => v * 27.432, fromBase: (v) => v / 27.432 }
     ]
   },
   pressure: {
     es: 'Presión',
     en: 'Pressure',
     units: [
-      { id: 'bar', label: 'bar', toBase: (v) => v * 100, fromBase: (v) => v / 100 },
-      { id: 'psi', label: 'psi', toBase: (v) => v * 6.89476, fromBase: (v) => v / 6.89476 },
-      { id: 'kpa', label: 'kPa', toBase: (v) => v, fromBase: (v) => v },
-      { id: 'kgcm2', label: 'kg/cm²', toBase: (v) => v * 98.0665, fromBase: (v) => v / 98.0665 }
+      { id: 'bar', label: { es: 'bar', en: 'bar' }, toBase: (v) => v * 100, fromBase: (v) => v / 100 },
+      { id: 'psi', label: { es: 'psi', en: 'psi' }, toBase: (v) => v * 6.89476, fromBase: (v) => v / 6.89476 },
+      { id: 'kpa', label: { es: 'kPa', en: 'kPa' }, toBase: (v) => v, fromBase: (v) => v },
+      { id: 'kgcm2', label: { es: 'kg/cm²', en: 'kg/cm²' }, toBase: (v) => v * 98.0665, fromBase: (v) => v / 98.0665 }
     ]
   },
   temp: {
     es: 'Temperatura',
     en: 'Temperature',
     units: [
-      { id: 'c', label: '°C (Celsius)', toBase: (v) => v, fromBase: (v) => v },
-      { id: 'f', label: '°F (Fahrenheit)', toBase: (v) => (v - 32) * (5 / 9), fromBase: (v) => v * (9 / 5) + 32 },
-      { id: 'k', label: 'K (Kelvin)', toBase: (v) => v - 273.15, fromBase: (v) => v + 273.15 }
+      { id: 'c', label: { es: '°C (Celsius)', en: '°C (Celsius)' }, toBase: (v) => v, fromBase: (v) => v },
+      { id: 'f', label: { es: '°F (Fahrenheit)', en: '°F (Fahrenheit)' }, toBase: (v) => (v - 32) * (5 / 9), fromBase: (v) => v * (9 / 5) + 32 },
+      { id: 'k', label: { es: 'K (Kelvin)', en: 'K (Kelvin)' }, toBase: (v) => v - 273.15, fromBase: (v) => v + 273.15 }
     ]
   }
 };
@@ -147,8 +148,8 @@ function fmtNum(n: number): string {
   return parseFloat(n.toFixed(4)).toString();
 }
 
-export const ToolsView: React.FC<ToolsViewProps> = ({ lang }) => {
-  const [subTab, setSubTab] = useState<ToolTab>('interp');
+export const ToolsView: React.FC<ToolsViewProps> = ({ lang, profile }) => {
+  const [subTab, setSubTab] = useState<ToolTab>(profile === 'engine' ? 'interp' : 'ops');
 
   // Converter state
   const [convCat, setConvCat] = useState<ConvCat>('speed');
@@ -176,7 +177,7 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ lang }) => {
   const [q22, setQ22] = useState<string>('30.6');
 
   // Daily Ops calculators state
-  const [opsTab, setOpsTab] = useState<OpsSubTab>('bunkering');
+  const [opsTab, setOpsTab] = useState<OpsSubTab>(profile === 'engine' ? 'bunkering' : 'draft');
   // Bunkering
   const [bunkVol, setBunkVol] = useState<string>('150');
   const [bunkDens15, setBunkDens15] = useState<string>('985');
@@ -206,7 +207,18 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ lang }) => {
   const [consPerDay, setConsPerDay] = useState<string>('18');
 
   // Checklists state
-  const [activeChecklist, setActiveChecklist] = useState<ChecklistKey>('engine');
+  const [activeChecklist, setActiveChecklist] = useState<ChecklistKey>(profile === 'engine' ? 'engine' : 'bridge');
+
+  useEffect(() => {
+    if (profile === 'deck') {
+      if (subTab === 'interp') setSubTab('ops');
+      if (opsTab === 'bunkering' || opsTab === 'electrical') setOpsTab('draft');
+      if (activeChecklist === 'engine') setActiveChecklist('bridge');
+    } else {
+      if (opsTab === 'draft') setOpsTab('bunkering');
+      if (activeChecklist === 'bridge') setActiveChecklist('engine');
+    }
+  }, [profile]);
   const [checkedMap, setCheckedMap] = useState<Record<string, boolean>>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
@@ -358,15 +370,17 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ lang }) => {
           </div>
         </div>
 
-        <div className="grid grid-cols-5 gap-1">
+        <div className={`grid gap-1 ${profile === 'engine' ? 'grid-cols-5' : 'grid-cols-4'}`}>
           {(
             [
-              { id: 'interp', icon: Calculator, label: lang === 'es' ? 'Interpolar' : 'Interp.' },
-              { id: 'ops', icon: Gauge, label: lang === 'es' ? 'Operac.' : 'Ops' },
-              { id: 'converter', icon: ArrowLeftRight, label: lang === 'es' ? 'Conversor' : 'Units' },
-              { id: 'eta', icon: Clock, label: 'ETA/Fuel' },
-              { id: 'checklists', icon: ClipboardCheck, label: 'Checklists' }
-            ] as const
+              ...(profile === 'engine'
+                ? [{ id: 'interp' as const, icon: Calculator, label: lang === 'es' ? 'Interpolar' : 'Interp.' }]
+                : []),
+              { id: 'ops' as const, icon: Gauge, label: lang === 'es' ? 'Operac.' : 'Ops' },
+              { id: 'converter' as const, icon: ArrowLeftRight, label: lang === 'es' ? 'Conversor' : 'Units' },
+              { id: 'eta' as const, icon: Clock, label: 'ETA/Fuel' },
+              { id: 'checklists' as const, icon: ClipboardCheck, label: 'Checklists' }
+            ]
           ).map((item) => {
             const Icon = item.icon;
             const active = subTab === item.id;
@@ -674,14 +688,17 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ lang }) => {
       {/* TAB: DAILY OPS (Bunkering, Propeller Slip %, FWA/DWA & Squat) */}
       {subTab === 'ops' && (
         <div className="space-y-4">
-          <div className="grid grid-cols-4 gap-1">
-            {(
-              [
-                { id: 'bunkering', es: 'Bunkering', en: 'Bunkering' },
-                { id: 'slip', es: 'Slip', en: 'Slip' },
-                { id: 'draft', es: 'Calados', en: 'Drafts' },
-                { id: 'electrical', es: 'Eléctrica', en: '3-Phase' }
-              ] as const
+          <div className={`grid gap-1.5 ${profile === 'engine' ? 'grid-cols-3' : 'grid-cols-2'}`}>
+            {(profile === 'engine'
+              ? [
+                  { id: 'bunkering' as const, es: 'Bunkering', en: 'Bunkering' },
+                  { id: 'slip' as const, es: 'Slip', en: 'Slip' },
+                  { id: 'electrical' as const, es: 'Eléctrica', en: '3-Phase' }
+                ]
+              : [
+                  { id: 'draft' as const, es: 'Calados', en: 'Drafts' },
+                  { id: 'slip' as const, es: 'Slip', en: 'Slip' }
+                ]
             ).map((s) => (
               <button
                 key={s.id}
@@ -831,7 +848,7 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ lang }) => {
                     <input type="number" inputMode="decimal" value={fwaTpc} onChange={(e) => setFwaTpc(e.target.value)} className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-2 text-xs font-bold" />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-bold text-slate-500 mb-1">ρ Puerto (t/m³)</label>
+                    <label className="block text-[10px] font-bold text-slate-500 mb-1">{lang === 'es' ? 'ρ Puerto (t/m³)' : 'Port ρ (t/m³)'}</label>
                     <input type="number" step="0.001" inputMode="decimal" value={dwaDens} onChange={(e) => setDwaDens(e.target.value)} className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-2 text-xs font-bold" />
                   </div>
                 </div>
@@ -914,17 +931,17 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ lang }) => {
 
               <div className="grid grid-cols-3 gap-2 pt-1">
                 <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 text-center">
-                  <div className="text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-300">Activa (P)</div>
+                  <div className="text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-300">{lang === 'es' ? 'Activa (P)' : 'Active (P)'}</div>
                   <div className="text-base font-black font-mono mt-0.5">{Number.isFinite(elecKw) ? `${elecKw.toFixed(1)}` : '—'}</div>
                   <div className="text-[10px] text-slate-500">kW</div>
                 </div>
                 <div className="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-center">
-                  <div className="text-[10px] font-bold uppercase text-blue-700 dark:text-blue-300">Aparente (S)</div>
+                  <div className="text-[10px] font-bold uppercase text-blue-700 dark:text-blue-300">{lang === 'es' ? 'Aparente (S)' : 'Apparent (S)'}</div>
                   <div className="text-base font-black font-mono mt-0.5">{Number.isFinite(elecKva) ? `${elecKva.toFixed(1)}` : '—'}</div>
                   <div className="text-[10px] text-slate-500">kVA</div>
                 </div>
                 <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-center">
-                  <div className="text-[10px] font-bold uppercase text-amber-700 dark:text-amber-300">Reactiva (Q)</div>
+                  <div className="text-[10px] font-bold uppercase text-amber-700 dark:text-amber-300">{lang === 'es' ? 'Reactiva (Q)' : 'Reactive (Q)'}</div>
                   <div className="text-base font-black font-mono mt-0.5">{Number.isFinite(elecKvar) ? `${elecKvar.toFixed(1)}` : '—'}</div>
                   <div className="text-[10px] text-slate-500">kVAR</div>
                 </div>
@@ -980,7 +997,7 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ lang }) => {
               >
                 {currentUnits.map((u) => (
                   <option key={u.id} value={u.id}>
-                    {u.label}
+                    {u.label[lang]}
                   </option>
                 ))}
               </select>
@@ -1005,7 +1022,7 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ lang }) => {
                   }`}
                 >
                   <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                    {u.label}
+                    {u.label[lang]}
                   </span>
                   <span className="text-base font-black text-slate-900 dark:text-white font-mono">
                     {formatted}
@@ -1102,7 +1119,7 @@ export const ToolsView: React.FC<ToolsViewProps> = ({ lang }) => {
       {subTab === 'checklists' && (
         <div className="space-y-3">
           <div className="flex gap-1.5 overflow-x-auto pb-1">
-            {(Object.keys(CHECKLISTS) as ChecklistKey[]).map((key) => (
+            {((profile === 'deck' ? ['bridge', 'psc', 'drills'] : ['engine', 'psc', 'drills']) as ChecklistKey[]).map((key) => (
               <button
                 key={key}
                 onClick={() => setActiveChecklist(key)}

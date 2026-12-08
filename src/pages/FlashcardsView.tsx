@@ -2,7 +2,6 @@ import React, { useMemo, useState } from 'react';
 import {
   Layers,
   Shuffle,
-  Volume2,
   RotateCw,
   CheckCircle2,
   RotateCcw,
@@ -12,7 +11,6 @@ import {
 import type { GlossaryTerm, Language, Question } from '../types';
 import { t } from '../i18n/translations';
 import glossaryData from '../data/glossaryTerms.json';
-import { speakText } from '../utils/speech';
 
 interface FlashcardsViewProps {
   lang: Language;
@@ -201,17 +199,6 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({ lang, questions 
                 {current.tag} · {safeIndex + 1}/{cards.length}
               </span>
               <div className="flex items-center gap-1.5">
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    speakText(current.frontEn, 'en');
-                  }}
-                  title={lang === 'es' ? 'Escuchar en inglés' : 'Listen in English'}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 text-xs font-bold"
-                >
-                  <Volume2 className="w-3.5 h-3.5" />
-                  <span>EN</span>
-                </button>
                 <button
                   onClick={toggleKnown}
                   className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold border transition ${

@@ -10,16 +10,17 @@ import {
   ChevronRight,
   Award
 } from 'lucide-react';
-import type { Language, Question, QuestionStats, QuizConfig } from '../types';
+import type { Language, Question, QuestionStats, QuizConfig, UserProfile } from '../types';
 import { t } from '../i18n/translations';
 import { getCategorySubtitle, isCesTestCategory } from '../utils/categories';
 
-type UserProfile = 'all' | 'deck' | 'engine';
-const DECK_PRIORITY = ['COLREGS', 'IALA', 'ICS', 'SMCP', 'LSA', 'SOLAS', 'MARPOL', 'OMI', 'FFS', 'ES'];
-const ENGINE_PRIORITY = ['MACHINERY', 'ES', 'FFS', 'MARPOL', 'SOLAS', 'LSA', 'OMI', 'SMCP', 'COLREGS', 'IALA', 'ICS'];
+const DECK_CATEGORIES = ['COLREGS', 'IALA', 'ICS', 'SMCP', 'LSA', 'SOLAS', 'MARPOL', 'OMI'];
+const ENGINE_CATEGORIES = ['MACHINERY', 'ES', 'FFS', 'MARPOL', 'SOLAS', 'LSA', 'OMI'];
 
 interface HomeViewProps {
   lang: Language;
+  profile: UserProfile;
+  onChangeProfile: (p: UserProfile) => void;
   questions: Question[];
   statsMap: Record<string, QuestionStats>;
   onStartQuiz: (config: QuizConfig) => void;
@@ -36,25 +37,13 @@ function shuffle<T>(arr: T[]): T[] {
 
 export const HomeView: React.FC<HomeViewProps> = ({
   lang,
+  profile,
+  onChangeProfile,
   questions,
   statsMap,
   onStartQuiz
 }) => {
-  const [profile, setProfile] = useState<UserProfile>(() => {
-    try {
-      const saved = localStorage.getItem('anchor_profile_v1');
-      if (saved === 'deck' || saved === 'engine' || saved === 'all') return saved;
-    } catch { /* ignore */ }
-    return 'all';
-  });
   const [selectedCat, setSelectedCat] = useState<string>('ALL');
-
-  const changeProfile = (p: UserProfile) => {
-    setProfile(p);
-    try {
-      localStorage.setItem('anchor_profile_v1', p);
-    } catch { /* ignore */ }
-  };
   const [customCount, setCustomCount] = useState<number>(40);
   const [customMinutes, setCustomMinutes] = useState<number>(30);
   const [showCustomExam, setShowCustomExam] = useState(false);
@@ -64,22 +53,15 @@ export const HomeView: React.FC<HomeViewProps> = ({
     for (const q of questions) {
       counts[q.category] = (counts[q.category] || 0) + 1;
     }
-    const entries = Object.entries(counts);
-    if (profile === 'deck') {
-      return entries.sort((a, b) => {
-        const ia = DECK_PRIORITY.indexOf(a[0]);
-        const ib = DECK_PRIORITY.indexOf(b[0]);
+    const allowed = profile === 'deck' ? DECK_CATEGORIES : ENGINE_CATEGORIES;
+    const knownAll = new Set([...DECK_CATEGORIES, ...ENGINE_CATEGORIES]);
+    return Object.entries(counts)
+      .filter(([cat]) => allowed.includes(cat) || !knownAll.has(cat))
+      .sort((a, b) => {
+        const ia = allowed.indexOf(a[0]);
+        const ib = allowed.indexOf(b[0]);
         return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
       });
-    }
-    if (profile === 'engine') {
-      return entries.sort((a, b) => {
-        const ia = ENGINE_PRIORITY.indexOf(a[0]);
-        const ib = ENGINE_PRIORITY.indexOf(b[0]);
-        return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
-      });
-    }
-    return entries.sort((a, b) => b[1] - a[1]);
   }, [questions, profile]);
 
   const cesCategories = useMemo(
@@ -271,14 +253,13 @@ export const HomeView: React.FC<HomeViewProps> = ({
           <div className="inline-flex rounded-xl bg-white/10 p-0.5 gap-0.5">
             {(
               [
-                { id: 'all', es: 'Cadete', en: 'Cadet' },
                 { id: 'deck', es: 'Cubierta', en: 'Deck' },
                 { id: 'engine', es: 'Máquinas', en: 'Engine' }
               ] as const
             ).map((p) => (
               <button
                 key={p.id}
-                onClick={() => changeProfile(p.id)}
+                onClick={() => onChangeProfile(p.id)}
                 className={`px-3 py-1 rounded-lg text-xs font-bold transition ${
                   profile === p.id
                     ? 'bg-cyan-400 text-slate-950 shadow-sm'

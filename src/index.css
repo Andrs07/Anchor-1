@@ -16,27 +16,24 @@
   padding-bottom: env(safe-area-inset-bottom);
 }
 
-/* ====== THEME 1: LIGHT (Pure White) ====== */
-html.theme-light body {
-  background-color: #ffffff;
-  color: #0f172a;
-}
-
-/* ====== THEME 2: DARK (Pure Black) ====== */
+/* ====== THEME 1: DARK (Pure Black) ====== */
 html.theme-dark body {
   background-color: #000000;
   color: #f8fafc;
 }
-html.theme-dark .bg-slate-950 {
+html.theme-dark .bg-slate-950,
+html.theme-dark .dark\:bg-slate-950 {
   background-color: #000000 !important;
+}
+html.theme-dark .bottom-nav-bar {
+  background-color: #000000 !important;
+  border-color: #27272a !important;
 }
 html.theme-dark .bg-slate-900,
 html.theme-dark .dark\:bg-slate-900,
-html.theme-dark .dark\:bg-slate-900\/90 {
+html.theme-dark .dark\:bg-slate-900\/90,
+html.theme-dark .dark\:bg-slate-900\/95 {
   background-color: #0d0d0f !important;
-}
-html.theme-dark .dark\:bg-slate-950 {
-  background-color: #000000 !important;
 }
 html.theme-dark .dark\:bg-slate-800 {
   background-color: #18181b !important;
@@ -46,7 +43,7 @@ html.theme-dark .dark\:border-slate-700 {
   border-color: #27272a !important;
 }
 
-/* ====== THEME 3: MARITIME (A07 Navy Blue Palette) ====== */
+/* ====== THEME 2: MARITIME (A07 Navy Blue Palette) ====== */
 html.theme-maritime body {
   background: linear-gradient(155deg, #19386b 0%, #27558d 52%, #234c78 100%) fixed;
   color: #f8fafc;
@@ -55,11 +52,13 @@ html.theme-maritime .dark\:bg-slate-950,
 html.theme-maritime .bg-slate-50 {
   background: transparent !important;
 }
+html.theme-maritime .bottom-nav-bar,
 html.theme-maritime .dark\:bg-slate-900,
 html.theme-maritime .dark\:bg-slate-900\/90,
+html.theme-maritime .dark\:bg-slate-900\/95,
 html.theme-maritime .bg-white,
 html.theme-maritime .bg-white\/90 {
-  background-color: rgba(15, 34, 68, 0.86) !important;
+  background-color: rgba(15, 34, 68, 0.92) !important;
   color: #f8fafc !important;
 }
 html.theme-maritime .dark\:bg-slate-800,
