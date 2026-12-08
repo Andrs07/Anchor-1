@@ -2,10 +2,10 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   Anchor,
   Home,
-  BookOpen,
+  BookMarked,
   BarChart3,
   Star,
-  Upload,
+  FolderUp,
   Moon,
   Languages,
   BookA,
@@ -18,6 +18,7 @@ import {
   ShieldAlert,
   Settings
 } from 'lucide-react';
+import { App as CapApp } from '@capacitor/app';
 import type {
   ActiveTab,
   AppSettings,
@@ -30,15 +31,10 @@ import type {
   UserProfile
 } from './types';
 import {
-  getAllAttempts,
-  getAllQuestions,
-  getAllStats,
-  getSettings,
-  initializeDatabase,
-  recordAnswer,
-  saveExamAttempt,
-  saveSettings,
-  toggleBookmark
+  DEFAULT_SETTINGS,
+  applyThemeToDocument,
+  db,
+  initializeDatabase
 } from './db/database';
 import { t } from './i18n/translations';
 import { HomeView } from './pages/HomeView';
@@ -61,17 +57,6 @@ import {
   type NavLayout
 } from './utils/navigation';
 
-function applyThemeToDocument(theme: ThemeMode) {
-  const root = document.documentElement;
-  root.classList.remove('dark', 'theme-light', 'theme-dark', 'theme-maritime');
-  root.classList.add('dark');
-  if (theme === 'dark') {
-    root.classList.add('theme-dark');
-  } else {
-    root.classList.add('theme-maritime');
-  }
-}
-
 const THEME_ORDER: ThemeMode[] = ['dark', 'maritime'];
 
 const NAV_META: Record<
@@ -84,7 +69,7 @@ const NAV_META: Record<
     activeBg: 'bg-blue-600 text-white'
   },
   bank: {
-    icon: BookOpen,
+    icon: BookMarked,
     drawerAccent: 'text-slate-200 hover:bg-slate-800',
     activeBg: 'bg-blue-600 text-white'
   },
@@ -129,27 +114,20 @@ const NAV_META: Record<
     activeBg: 'bg-cyan-600 text-white'
   },
   import: {
-    icon: Upload,
+    icon: FolderUp,
     drawerAccent: 'bg-blue-950/50 text-blue-300 hover:bg-blue-900/50',
     activeBg: 'bg-blue-600 text-white'
   }
 };
 
 export function App() {
-  const [loading, setLoading] = useState(true);
+  const [ready, setReady] = useState(false);
+  const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [tab, setTab] = useState<ActiveTab>('home');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [questions, setQuestions] = useState<Question[]>([]);
   const [statsMap, setStatsMap] = useState<Record<string, QuestionStats>>({});
   const [attempts, setAttempts] = useState<ExamAttempt[]>([]);
-  const [settings, setSettings] = useState<AppSettings>({
-    id: 'main',
-    language: 'es',
-    theme: 'maritime',
-    darkMode: true,
-    passThreshold: 70,
-    masteryStreak: 2
-  });
   const [activeQuiz, setActiveQuiz] = useState<QuizConfig | null>(null);
 
   const [navLayout, setNavLayout] = useState<NavLayout>(() => loadNavLayout());
@@ -177,28 +155,47 @@ export function App() {
     }
   };
 
-  const refreshData = useCallback(async () => {
-    const [qs, st, att, s] = await Promise.all([
-      getAllQuestions(),
-      getAllStats(),
-      getAllAttempts(),
-      getSettings()
+  const loadData = useCallback(async () => {
+    const [qs, sts, atts] = await Promise.all([
+      db.questions.toArray(),
+      db.stats.toArray(),
+      db.attempts.orderBy('date').reverse().toArray()
     ]);
+    const sMap: Record<string, QuestionStats> = {};
+    for (const s of sts) sMap[s.questionId] = s;
     setQuestions(qs);
-    setStatsMap(st);
-    setAttempts(att);
-    const safeTheme: ThemeMode = s.theme === 'dark' ? 'dark' : 'maritime';
-    setSettings({ ...s, theme: safeTheme, darkMode: true });
-    applyThemeToDocument(safeTheme);
+    setStatsMap(sMap);
+    setAttempts(atts);
   }, []);
 
   useEffect(() => {
     (async () => {
-      await initializeDatabase();
-      await refreshData();
-      setLoading(false);
+      const s = await initializeDatabase();
+      const safeTheme: ThemeMode = s.theme === 'dark' ? 'dark' : 'maritime';
+      setSettings({ ...s, theme: safeTheme, darkMode: true });
+      applyThemeToDocument(safeTheme);
+      await loadData();
+      setReady(true);
     })();
-  }, [refreshData]);
+  }, [loadData]);
+
+  // Handle Android hardware Back button cleanly
+  useEffect(() => {
+    const listener = CapApp.addListener('backButton', ({ canGoBack }) => {
+      if (drawerOpen) {
+        setDrawerOpen(false);
+      } else if (activeQuiz) {
+        setActiveQuiz(null);
+      } else if (tab !== 'home') {
+        setTab('home');
+      } else if (!canGoBack) {
+        CapApp.exitApp();
+      }
+    });
+    return () => {
+      listener.then((l) => l.remove());
+    };
+  }, [activeQuiz, tab, drawerOpen]);
 
   const lang: Language = settings.language;
 
@@ -233,98 +230,52 @@ export function App() {
   );
 
   const toggleLanguage = async () => {
-    const next: AppSettings = { ...settings, language: settings.language === 'es' ? 'en' : 'es' };
+    const nextLang = settings.language === 'es' ? 'en' : 'es';
+    const next: AppSettings = { ...settings, language: nextLang };
     setSettings(next);
-    await saveSettings(next);
+    await db.settings.put(next);
   };
 
   const setTheme = async (theme: ThemeMode) => {
     const next: AppSettings = { ...settings, theme, darkMode: true };
     setSettings(next);
     applyThemeToDocument(theme);
-    await saveSettings(next);
+    await db.settings.put(next);
   };
 
   const cycleTheme = async () => {
-    const currentIdx = THEME_ORDER.indexOf(settings.theme || 'maritime');
+    const currentIdx = THEME_ORDER.indexOf(settings.theme === 'dark' ? 'dark' : 'maritime');
     const nextTheme = THEME_ORDER[(currentIdx + 1) % THEME_ORDER.length];
     await setTheme(nextTheme);
   };
 
-  const handleRecordAnswer = async (questionId: string, isCorrect: boolean) => {
-    const updated = await recordAnswer(questionId, isCorrect, settings.masteryStreak);
-    setStatsMap((prev) => ({ ...prev, [questionId]: updated }));
-  };
+  const navigateToTab = useCallback((nextTab: ActiveTab) => {
+    setTab(nextTab);
+    window.scrollTo({ top: 0 });
+  }, []);
 
-  const handleToggleBookmark = async (questionId: string) => {
-    const updated = await toggleBookmark(questionId);
-    setStatsMap((prev) => ({ ...prev, [questionId]: updated }));
-  };
-
-  const handleSaveAttempt = async (attempt: Omit<ExamAttempt, 'id'>) => {
-    await saveExamAttempt(attempt);
-    const att = await getAllAttempts();
-    setAttempts(att);
-  };
-
-  if (loading) {
+  if (!ready) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-950 text-white gap-3">
-        <Anchor className="w-12 h-12 text-blue-400 animate-bounce" />
-        <p className="text-sm font-semibold tracking-wide text-slate-300">
-          Anchor · Initializing offline database...
-        </p>
+      <div className="min-h-screen flex items-center justify-center bg-slate-950 text-white">
+        <div className="text-center space-y-2">
+          <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto" />
+          <p className="text-xs tracking-widest uppercase text-slate-400">Anchor</p>
+        </div>
       </div>
     );
   }
 
   if (activeQuiz) {
     return (
-      <div className="min-h-screen bg-slate-950 text-slate-100">
-        <header className="sticky top-0 z-20 bg-slate-900/90 backdrop-blur border-b border-slate-800 px-4 pb-3 safe-top">
-          <div className="max-w-3xl mx-auto flex items-center justify-between">
-            <div className="flex items-center gap-2 font-black text-blue-400">
-              <Anchor className="w-5 h-5" />
-              <span>{t(lang, 'appName')}</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={toggleLanguage}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 text-xs font-bold"
-              >
-                <Languages className="w-3.5 h-3.5" />
-                {lang.toUpperCase()}
-              </button>
-              <button
-                onClick={cycleTheme}
-                className="p-2 rounded-lg bg-slate-800"
-                title={t(lang, 'themeLabel')}
-              >
-                {settings.theme === 'dark' ? (
-                  <Moon className="w-4 h-4 text-amber-300" />
-                ) : (
-                  <Anchor className="w-4 h-4 text-cyan-300" />
-                )}
-              </button>
-            </div>
-          </div>
-        </header>
-        <main className="max-w-3xl mx-auto px-4 pt-4">
-          <QuizSession
-            config={activeQuiz}
-            appLang={lang}
-            statsMap={statsMap}
-            passThreshold={settings.passThreshold}
-            onRecordAnswer={handleRecordAnswer}
-            onToggleBookmark={handleToggleBookmark}
-            onSaveAttempt={handleSaveAttempt}
-            onExit={() => {
-              setActiveQuiz(null);
-              refreshData();
-            }}
-          />
-        </main>
-      </div>
+      <QuizSession
+        config={activeQuiz}
+        appLang={settings.language}
+        passThreshold={settings.passThreshold}
+        masteryStreak={settings.masteryStreak}
+        statsMap={statsMap}
+        onStatsUpdated={loadData}
+        onExit={() => setActiveQuiz(null)}
+      />
     );
   }
 
@@ -410,7 +361,7 @@ export function App() {
                   <button
                     key={id}
                     onClick={() => {
-                      setTab(id);
+                      navigateToTab(id);
                       setDrawerOpen(false);
                     }}
                     className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-lg text-sm font-bold transition ${
@@ -427,7 +378,7 @@ export function App() {
               <div className="pt-3 mt-2 border-t border-slate-800">
                 <button
                   onClick={() => {
-                    setTab('settings');
+                    navigateToTab('settings');
                     setDrawerOpen(false);
                   }}
                   className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-lg text-sm font-bold transition ${
@@ -446,7 +397,7 @@ export function App() {
       )}
 
       {/* Main Content */}
-      <main className="flex-1 max-w-3xl w-full mx-auto px-4 pt-4">
+      <main className="flex-1 max-w-3xl w-full mx-auto px-4 pt-5">
         {tab === 'home' && (
           <HomeView
             lang={lang}
@@ -454,8 +405,7 @@ export function App() {
             onChangeProfile={handleChangeProfile}
             questions={questions}
             statsMap={statsMap}
-            onStartQuiz={(cfg) => setActiveQuiz(cfg)}
-            onGoToImport={() => setTab('import')}
+            onStartQuiz={setActiveQuiz}
           />
         )}
         {tab === 'bank' && (
@@ -463,8 +413,7 @@ export function App() {
             lang={lang}
             questions={questions}
             statsMap={statsMap}
-            onToggleBookmark={handleToggleBookmark}
-            onDataChanged={refreshData}
+            onQuestionsChanged={loadData}
           />
         )}
         {tab === 'stats' && (
@@ -473,7 +422,7 @@ export function App() {
             questions={questions}
             statsMap={statsMap}
             attempts={attempts}
-            onDataChanged={refreshData}
+            onDataCleared={loadData}
           />
         )}
         {tab === 'starred' && (
@@ -481,22 +430,15 @@ export function App() {
             lang={lang}
             questions={questions}
             statsMap={statsMap}
-            onToggleBookmark={handleToggleBookmark}
-            onStartStarredQuiz={(qs) =>
-              setActiveQuiz({
-                mode: 'practice',
-                title: t(lang, 'practiceStarred'),
-                category: 'STARRED',
-                questions: qs
-              })
-            }
+            onStartQuiz={setActiveQuiz}
+            onChanged={loadData}
           />
         )}
         {tab === 'import' && (
           <ImportManagerView
             lang={lang}
-            questions={questions}
-            onDataChanged={refreshData}
+            existingQuestions={questions}
+            onImported={loadData}
           />
         )}
         {tab === 'glossary' && <GlossaryView lang={lang} />}
@@ -529,7 +471,7 @@ export function App() {
             return (
               <button
                 key={id}
-                onClick={() => setTab(id)}
+                onClick={() => navigateToTab(id)}
                 className={`flex flex-col items-center justify-center py-2.5 gap-1 text-[11px] font-bold transition ${
                   active
                     ? 'text-blue-400'
